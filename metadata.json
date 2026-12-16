@@ -1,0 +1,8 @@
+{
+  "name": "Brand Spark Studio",
+  "description": "Luxury lead-generation website for Brand Spark Studio, an AI creative and digital marketing agency in Vaniyambadi, Tamil Nadu offering Social Media Management, Website Development, and AI Ads.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Private Lead Dashboard | Brand Spark Studio</title>
+    <meta
+      name="description"
+      content="Private consultation lead management dashboard for Brand Spark Studio."
+    />
+
+    <link rel="icon" type="image/jpeg" href="/assets/logo.jpg" />
+
+    <!-- Fonts: Fraunces (display serif) & Manrope (clean sans) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body class="admin-body">
+    <header class="admin-header">
+      <div class="container admin-header-inner">
+        <div class="admin-brand-group">
+          <img
+            src="/assets/logo.jpg"
+            alt="Brand Spark Studio Logo"
+            class="brand-logo"
+            width="42"
+            height="42"
+          />
+          <div class="admin-brand-meta">
+            <span class="admin-brand-title">Brand Spark Studio</span>
+            <span class="admin-brand-sub">Private Lead Dashboard</span>
+          </div>
+        </div>
+
+        <div class="admin-header-actions">
+          <a href="/" class="btn btn-outline btn-sm">Back to Website</a>
+          <button type="button" class="btn btn-outline btn-sm" id="admin-logout-btn" hidden>
+            Log Out
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <div class="container">
+        <!-- Password Gate -->
+        <section class="admin-login-section" id="admin-login-view" aria-label="Admin Sign In">
+          <div class="admin-login-card">
+            <p class="section-eyebrow">Restricted Access</p>
+            <h1 class="admin-login-title">Studio Lead Desk</h1>
+            <p class="admin-login-copy">
+              Enter your admin password to view incoming consultation requests, update lead statuses, and open WhatsApp chats.
+            </p>
+
+            <form id="admin-login-form" class="admin-login-form" novalidate>
+              <div class="form-group">
+                <label for="admin-password-input">Admin Password</label>
+                <input
+                  type="password"
+                  id="admin-password-input"
+                  name="password"
+                  autocomplete="current-password"
+                  placeholder="Enter admin password"
+                  required
+                />
+              </div>
+
+              <p class="form-banner-error" id="admin-login-error" role="alert" hidden></p>
+
+              <button type="submit" class="btn btn-gold btn-submit" id="admin-login-btn">
+                Unlock Dashboard
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <!-- Authenticated Dashboard -->
+        <section class="admin-dashboard" id="admin-dashboard-view" hidden aria-label="Leads Overview">
+          <div class="admin-top-bar">
+            <div>
+              <p class="section-eyebrow">Lead Pipeline</p>
+              <h1 class="section-title">Consultation Enquiries</h1>
+            </div>
+
+            <div class="admin-top-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="refresh-leads-btn">
+                Refresh
+              </button>
+              <button type="button" class="btn btn-gold btn-sm" id="export-csv-btn">
+                Export CSV
+              </button>
+            </div>
+          </div>
+
+          <div class="admin-stats-grid" aria-label="Lead summary counts">
+            <div class="admin-stat-card">
+              <span class="admin-stat-label">Total Leads</span>
+              <span class="admin-stat-value tabular-nums" id="stat-total">0</span>
+            </div>
+            <div class="admin-stat-card">
+              <span class="admin-stat-label">New</span>
+              <span class="admin-stat-value admin-stat-value--gold tabular-nums" id="stat-new">0</span>
+            </div>
+            <div class="admin-stat-card">
+              <span class="admin-stat-label">Contacted</span>
+              <span class="admin-stat-value tabular-nums" id="stat-contacted">0</span>
+            </div>
+            <div class="admin-stat-card">
+              <span class="admin-stat-label">Won</span>
+              <span class="admin-stat-value tabular-nums" id="stat-won">0</span>
+            </div>
+          </div>
+
+          <div class="admin-toolbar" aria-label="Search and filter leads">
+            <div class="admin-filter-group">
+              <label for="filter-search">Search Leads</label>
+              <input
+                type="search"
+                id="filter-search"
+                placeholder="Search name, phone, business, or message..."
+              />
+            </div>
+
+            <div class="admin-filter-group">
+              <label for="filter-status">Filter by Status</label>
+              <select id="filter-status">
+                <option value="">All Statuses</option>
+                <option value="New">New</option>
+                <option value="Contacted">Contacted</option>
+                <option value="Won">Won</option>
+                <option value="Lost">Lost</option>
+              </select>
+            </div>
+
+            <div class="admin-filter-group">
+              <label for="filter-service">Filter by Service</label>
+              <select id="filter-service">
+                <option value="">All Services</option>
+                <option value="Social Media Management">Social Media Management</option>
+                <option value="Website Development">Website Development</option>
+                <option value="AI Ads Advertisement">AI Ads Advertisement</option>
+                <option value="Not sure yet">Not sure yet</option>
+              </select>
+            </div>
+          </div>
+
+          <p class="admin-feedback" id="admin-feedback" role="status" aria-live="polite" hidden></p>
+
+          <div class="admin-table-meta">
+            <span id="leads-count-label">Showing 0 leads</span>
+          </div>
+
+          <div class="admin-table-wrap">
+            <table class="admin-table" id="leads-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Name</th>
+                  <th>Phone</th>
+                  <th>Business</th>
+                  <th>Service</th>
+                  <th>Budget</th>
+                  <th>Message</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="leads-tbody"></tbody>
+            </table>
+
+            <div class="admin-empty-state" id="leads-empty" hidden>
+              No leads match your current filters.
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script type="module" src="./admin.js"></script>
+  </body>
+</html>

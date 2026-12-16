@@ -217,24 +217,364 @@
     renderLightboxSlide();
   };
 
-  document.querySelectorAll('[data-lightbox-src]').forEach((trigger) => {
+  document.querySelectorAll('[data-lightbox-src]:not(.showcase3d-card)').forEach((trigger) => {
     trigger.addEventListener('click', () => openLightbox(trigger));
   });
 
-  // Hover silent video preview on desktop Demo Ads cards
-  if (!prefersReducedMotion) {
-    document.querySelectorAll('.demo-video-card').forEach((card) => {
-      const vid = card.querySelector('video');
-      if (!vid) return;
-      card.addEventListener('mouseenter', () => {
-        const p = vid.play();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
+  /* -----------------------------------------------------------------------
+     4a. Floating 3D Demo Ads Showcase (CSS 3D + Vanilla JS)
+     ----------------------------------------------------------------------- */
+  const showcaseShell = document.getElementById('demo-showcase');
+  const showcaseViewport = document.getElementById('showcase-viewport');
+  const showcaseTilt = document.getElementById('showcase-tilt');
+  const showcaseRing = document.getElementById('showcase-ring');
+  const showcaseCategoryEl = document.getElementById('showcase-category');
+  const showcaseTitleEl = document.getElementById('showcase-title');
+  const showcasePrevBtn = document.getElementById('showcase-prev');
+  const showcaseNextBtn = document.getElementById('showcase-next');
+  const showcaseDots = Array.from(document.querySelectorAll('[data-showcase-dot]'));
+  const showcaseSlots = Array.from(document.querySelectorAll('.showcase3d-slot'));
+  const showcaseParticles = Array.from(document.querySelectorAll('#showcase-particles .showcase3d-particle'));
+
+  if (showcaseShell && showcaseViewport && showcaseTilt && showcaseRing && showcaseSlots.length === 6) {
+    const CARD_COUNT = showcaseSlots.length;
+    const STEP_DEG = 360 / CARD_COUNT;
+
+    let ringRadius = 330;
+    let currentAngle = 0;
+    let snapTarget = null;
+    let angularVelocity = 0; // deg per ms
+    let isHovered = false;
+    let isFocusWithin = false;
+    let isDragging = false;
+    let hasDragged = false;
+    let suppressClickUntil = 0;
+    let activeFrontIndex = -1;
+
+    let activePointerId = null;
+    let startPointerX = 0;
+    let lastPointerX = 0;
+    let lastPointerTime = 0;
+    let autoResumeAt = 0;
+
+    let tiltX = 0;
+    let tiltY = 0;
+    let targetTiltX = 0;
+    let targetTiltY = 0;
+    let hasMouseTilt = false;
+
+    const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+
+    const computeRadius = () => {
+      const vw = showcaseViewport.clientWidth || window.innerWidth || 960;
+      const cardEl = showcaseSlots[0];
+      const cardW = cardEl ? cardEl.offsetWidth || 220 : 220;
+      const minGapRadius = Math.round(cardW * 1.15);
+      ringRadius = clamp(Math.round(vw * 0.3), Math.max(190, minGapRadius), 375);
+
+      showcaseSlots.forEach((slot, idx) => {
+        slot.style.transform = `rotateY(${idx * STEP_DEG}deg) translate3d(0, 0, ${ringRadius}px)`;
       });
-      card.addEventListener('mouseleave', () => {
-        vid.pause();
-        vid.currentTime = 0;
+    };
+
+    const getNormalizedFrontIndex = (angleDeg) => {
+      const raw = Math.round(-angleDeg / STEP_DEG);
+      return ((raw % CARD_COUNT) + CARD_COUNT) % CARD_COUNT;
+    };
+
+    const updateReadout = (frontIdx) => {
+      if (frontIdx === activeFrontIndex) return;
+      activeFrontIndex = frontIdx;
+
+      const frontCard = showcaseSlots[frontIdx]?.querySelector('.showcase3d-card');
+      if (frontCard) {
+        if (showcaseCategoryEl) {
+          showcaseCategoryEl.textContent = frontCard.dataset.category || '';
+        }
+        if (showcaseTitleEl) {
+          const fullTitle = frontCard.dataset.lightboxTitle || '';
+          showcaseTitleEl.textContent = fullTitle.split('—')[0].trim();
+        }
+      }
+
+      showcaseDots.forEach((dot, idx) => {
+        const isCurrent = idx === frontIdx;
+        dot.classList.toggle('is-active', isCurrent);
+        dot.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
+      });
+    };
+
+    const renderRing = () => {
+      showcaseRing.style.transform = `translate3d(0, 0, ${-ringRadius}px) rotateY(${currentAngle.toFixed(3)}deg)`;
+
+      let closestIdx = 0;
+      let bestCos = -2;
+
+      showcaseSlots.forEach((slot, idx) => {
+        const rel = (((idx * STEP_DEG + currentAngle) % 360) + 540) % 360 - 180;
+        const rad = (rel * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const depth01 = (cos + 1) * 0.5;
+
+        if (cos > bestCos) {
+          bestCos = cos;
+          closestIdx = idx;
+        }
+
+        const brightness = 0.42 + depth01 * 0.58;
+        const opacity = 0.36 + depth01 * 0.64;
+        slot.style.opacity = opacity.toFixed(3);
+        slot.style.filter = `brightness(${brightness.toFixed(3)})`;
+        slot.style.zIndex = String(Math.round(depth01 * 100));
+      });
+
+      showcaseSlots.forEach((slot, idx) => {
+        const isFront = idx === closestIdx;
+        slot.classList.toggle('is-front', isFront);
+        const btn = slot.querySelector('.showcase3d-card');
+        if (btn) {
+          if (isFront) {
+            btn.setAttribute('aria-current', 'true');
+          } else {
+            btn.removeAttribute('aria-current');
+          }
+        }
+      });
+
+      updateReadout(closestIdx);
+    };
+
+    const renderTiltAndParallax = () => {
+      if (prefersReducedMotion) return;
+      tiltX += (targetTiltX - tiltX) * 0.12;
+      tiltY += (targetTiltY - tiltY) * 0.12;
+      showcaseTilt.style.transform = `rotateX(${tiltX.toFixed(3)}deg) rotateY(${tiltY.toFixed(3)}deg)`;
+
+      showcaseParticles.forEach((particle) => {
+        const depth = Number(particle.dataset.depth || 0.5);
+        const px = tiltY * depth * 3.4;
+        const py = -tiltX * depth * 3.4;
+        particle.style.marginLeft = `${px.toFixed(2)}px`;
+        particle.style.marginTop = `${py.toFixed(2)}px`;
+      });
+    };
+
+    const spinToIndex = (targetIdx) => {
+      const normalizedCurrent = (((-currentAngle / STEP_DEG) % CARD_COUNT) + CARD_COUNT) % CARD_COUNT;
+      let deltaSlots = targetIdx - normalizedCurrent;
+      if (deltaSlots > CARD_COUNT / 2) deltaSlots -= CARD_COUNT;
+      if (deltaSlots < -CARD_COUNT / 2) deltaSlots += CARD_COUNT;
+
+      const currentSlotFloat = -currentAngle / STEP_DEG;
+      snapTarget = -(currentSlotFloat + deltaSlots) * STEP_DEG;
+      angularVelocity = 0;
+      autoResumeAt = performance.now() + 2600;
+    };
+
+    const stepCard = (delta) => {
+      const baseIndex =
+        snapTarget !== null
+          ? getNormalizedFrontIndex(snapTarget)
+          : getNormalizedFrontIndex(currentAngle);
+      const nextIndex = (baseIndex + delta + CARD_COUNT) % CARD_COUNT;
+      spinToIndex(nextIndex);
+    };
+
+    if (showcasePrevBtn) showcasePrevBtn.addEventListener('click', () => stepCard(-1));
+    if (showcaseNextBtn) showcaseNextBtn.addEventListener('click', () => stepCard(1));
+
+    showcaseDots.forEach((dot) => {
+      dot.addEventListener('click', () => {
+        const targetIdx = Number(dot.dataset.showcaseDot || 0);
+        spinToIndex(targetIdx);
       });
     });
+
+    // Click front card -> open full-size lightbox; click side card -> rotate it to front
+    showcaseSlots.forEach((slot, idx) => {
+      const cardBtn = slot.querySelector('.showcase3d-card');
+      if (!cardBtn) return;
+
+      cardBtn.addEventListener('click', (event) => {
+        if (performance.now() < suppressClickUntil) {
+          event.preventDefault();
+          return;
+        }
+        if (idx === activeFrontIndex) {
+          openLightbox(cardBtn);
+        } else {
+          spinToIndex(idx);
+        }
+      });
+    });
+
+    // Keyboard arrow navigation
+    showcaseShell.addEventListener('keydown', (event) => {
+      if (lightbox && !lightbox.hidden) return;
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        stepCard(-1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        stepCard(1);
+      }
+    });
+
+    // Hover pause & mouse tilt (max 8 deg)
+    showcaseShell.addEventListener('mouseenter', () => {
+      isHovered = true;
+    });
+
+    showcaseShell.addEventListener('mouseleave', () => {
+      isHovered = false;
+      hasMouseTilt = false;
+      targetTiltX = 0;
+      targetTiltY = 0;
+    });
+
+    showcaseShell.addEventListener('focusin', () => {
+      isFocusWithin = true;
+    });
+
+    showcaseShell.addEventListener('focusout', (event) => {
+      if (!showcaseShell.contains(event.relatedTarget)) {
+        isFocusWithin = false;
+      }
+    });
+
+    showcaseViewport.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'mouse' && !prefersReducedMotion) {
+        const rect = showcaseViewport.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const nx = clamp(((event.clientX - rect.left) / rect.width - 0.5) * 2, -1, 1);
+          const ny = clamp(((event.clientY - rect.top) / rect.height - 0.5) * 2, -1, 1);
+          hasMouseTilt = true;
+          targetTiltY = clamp(nx * 8, -8, 8);
+          targetTiltX = clamp(-ny * 6, -8, 8);
+        }
+      }
+
+      if (!isDragging && activePointerId !== event.pointerId) return;
+      const dxTotal = event.clientX - startPointerX;
+      if (!hasDragged && Math.abs(dxTotal) > 7) {
+        hasDragged = true;
+        isDragging = true;
+        showcaseViewport.classList.add('is-dragging');
+        if (typeof showcaseViewport.setPointerCapture === 'function') {
+          try {
+            showcaseViewport.setPointerCapture(event.pointerId);
+          } catch {}
+        }
+      }
+
+      if (hasDragged) {
+        const now = performance.now();
+        const dx = event.clientX - lastPointerX;
+        const dt = Math.max(4, now - lastPointerTime);
+        const deltaDeg = dx * 0.34;
+        currentAngle += deltaDeg;
+        snapTarget = null;
+        const instantVel = deltaDeg / dt;
+        angularVelocity = angularVelocity * 0.45 + instantVel * 0.55;
+        lastPointerX = event.clientX;
+        lastPointerTime = now;
+      }
+    });
+
+    showcaseViewport.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 && event.pointerType === 'mouse') return;
+      activePointerId = event.pointerId;
+      startPointerX = event.clientX;
+      lastPointerX = event.clientX;
+      lastPointerTime = performance.now();
+      hasDragged = false;
+      isDragging = false;
+      angularVelocity = 0;
+      snapTarget = null;
+    });
+
+    const endPointerDrag = (event) => {
+      if (activePointerId !== event.pointerId) return;
+      if (hasDragged) {
+        suppressClickUntil = performance.now() + 120;
+        autoResumeAt = performance.now() + 2800;
+        if (Math.abs(angularVelocity) < 0.035) {
+          snapTarget = Math.round(currentAngle / STEP_DEG) * STEP_DEG;
+          angularVelocity = 0;
+        }
+      }
+      isDragging = false;
+      hasDragged = false;
+      activePointerId = null;
+      showcaseViewport.classList.remove('is-dragging');
+      if (typeof showcaseViewport.releasePointerCapture === 'function') {
+        try {
+          if (showcaseViewport.hasPointerCapture(event.pointerId)) {
+            showcaseViewport.releasePointerCapture(event.pointerId);
+          }
+        } catch {}
+      }
+    };
+
+    showcaseViewport.addEventListener('pointerup', endPointerDrag);
+    showcaseViewport.addEventListener('pointercancel', endPointerDrag);
+
+    // Mobile gyroscope subtle parallax when available without forced permission prompts
+    if (
+      !prefersReducedMotion &&
+      typeof window.DeviceOrientationEvent !== 'undefined' &&
+      typeof window.DeviceOrientationEvent.requestPermission !== 'function'
+    ) {
+      window.addEventListener(
+        'deviceorientation',
+        (event) => {
+          if (hasMouseTilt || isDragging) return;
+          if (typeof event.gamma !== 'number' || typeof event.beta !== 'number') return;
+          targetTiltY = clamp(event.gamma * 0.22, -7, 7);
+          targetTiltX = clamp((event.beta - 42) * 0.16, -6, 6);
+        },
+        { passive: true }
+      );
+    }
+
+    let lastFrameTime = performance.now();
+    const tickShowcase = (now) => {
+      const dtMs = Math.min(48, Math.max(1, now - lastFrameTime));
+      lastFrameTime = now;
+
+      const lightboxOpen = Boolean(lightbox && !lightbox.hidden);
+
+      if (!isDragging && !lightboxOpen) {
+        if (Math.abs(angularVelocity) >= 0.025) {
+          currentAngle += angularVelocity * dtMs;
+          const decay = Math.pow(0.92, dtMs / 16.667);
+          angularVelocity *= decay;
+          if (Math.abs(angularVelocity) < 0.025) {
+            angularVelocity = 0;
+            snapTarget = Math.round(currentAngle / STEP_DEG) * STEP_DEG;
+          }
+        } else if (snapTarget !== null) {
+          const diff = snapTarget - currentAngle;
+          if (Math.abs(diff) < 0.15) {
+            currentAngle = snapTarget;
+            snapTarget = null;
+          } else {
+            currentAngle += diff * (1 - Math.pow(0.84, dtMs / 16.667));
+          }
+        } else if (!prefersReducedMotion && !isHovered && !isFocusWithin && now >= autoResumeAt) {
+          currentAngle -= (dtMs / 1000) * 8.5;
+        }
+      }
+
+      renderRing();
+      renderTiltAndParallax();
+      window.requestAnimationFrame(tickShowcase);
+    };
+
+    computeRadius();
+    renderRing();
+    window.addEventListener('resize', computeRadius, { passive: true });
+    window.requestAnimationFrame(tickShowcase);
   }
 
   if (lightboxClose) lightboxClose.addEventListener('click', closeLightbox);

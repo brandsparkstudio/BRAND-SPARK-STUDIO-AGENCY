@@ -5,7 +5,7 @@
   "description": "Brand Spark Studio static website with Netlify Functions lead capture backend and private admin dashboard.",
   "type": "module",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.19.0"
   },
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",

@@ -597,7 +597,7 @@
   });
 
   /* -----------------------------------------------------------------------
-     4b. Case Study Deliverable Tabs (Campaign Creatives / Carousel Post)
+     4b. Case Study Deliverable Tabs (Campaign Creatives / Carousel / Reels)
      ----------------------------------------------------------------------- */
   document.querySelectorAll('.case-media-panel').forEach((container) => {
     const panelTabs = Array.from(container.querySelectorAll('[data-case-tab]'));
@@ -615,8 +615,141 @@
         });
 
         panels.forEach((panel) => {
-          panel.hidden = panel.getAttribute('data-case-panel') !== targetId;
+          const shouldHide = panel.getAttribute('data-case-panel') !== targetId;
+          panel.hidden = shouldHide;
+          if (shouldHide) {
+            panel.querySelectorAll('video').forEach((vid) => {
+              vid.pause();
+              vid.currentTime = 0;
+            });
+          }
         });
+      });
+    });
+  });
+
+  /* -----------------------------------------------------------------------
+     4b-2. Demo Showcase Tabs (Demo Ads / Demo Websites) & Live Preview
+     ----------------------------------------------------------------------- */
+  const demoTabs = Array.from(document.querySelectorAll('[data-demo-tab]'));
+  const demoPanels = Array.from(document.querySelectorAll('[data-demo-panel]'));
+  const demoSection = document.getElementById('demo-ads');
+
+  const activateDemoTab = (tabKey) => {
+    if (!demoTabs.length || !demoPanels.length) return;
+    demoTabs.forEach((btn) => {
+      const isTarget = btn.getAttribute('data-demo-tab') === tabKey;
+      btn.classList.toggle('is-active', isTarget);
+      btn.setAttribute('aria-selected', isTarget ? 'true' : 'false');
+    });
+
+    demoPanels.forEach((panel) => {
+      const isTarget = panel.getAttribute('data-demo-panel') === tabKey;
+      panel.hidden = !isTarget;
+      if (!isTarget) {
+        panel.querySelectorAll('[data-preview-iframe]').forEach((frame) => {
+          frame.removeAttribute('src');
+        });
+        panel.querySelectorAll('[data-preview-frame-wrap]').forEach((wrap) => {
+          wrap.hidden = true;
+        });
+        panel.querySelectorAll('[data-preview-poster]').forEach((poster) => {
+          poster.hidden = false;
+        });
+        panel.querySelectorAll('[data-live-preview-toggle]').forEach((toggle) => {
+          toggle.textContent = 'Preview Live Here';
+        });
+      }
+    });
+
+    if (tabKey === 'ads') {
+      window.requestAnimationFrame(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+    }
+  };
+
+  demoTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const key = tab.getAttribute('data-demo-tab');
+      if (key) activateDemoTab(key);
+    });
+  });
+
+  document.querySelectorAll('a[href="#demo-websites"]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      if (!demoSection) return;
+      event.preventDefault();
+      activateDemoTab('websites');
+      demoSection.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+      history.replaceState(null, '', '#demo-websites');
+    });
+  });
+
+  document.querySelectorAll('a[href="#demo-ads"]').forEach((link) => {
+    link.addEventListener('click', () => {
+      activateDemoTab('ads');
+    });
+  });
+
+  if (window.location.hash === '#demo-websites') {
+    activateDemoTab('websites');
+  }
+
+  document.querySelectorAll('[data-live-preview-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const card = btn.closest('.demo-website-card');
+      if (!card) return;
+      const poster = card.querySelector('[data-preview-poster]');
+      const frameWrap = card.querySelector('[data-preview-frame-wrap]');
+      const iframe = card.querySelector('[data-preview-iframe]');
+      const url = btn.getAttribute('data-preview-url');
+      if (!poster || !frameWrap || !iframe || !url) return;
+
+      const showingLive = !frameWrap.hidden;
+      if (showingLive) {
+        iframe.removeAttribute('src');
+        frameWrap.hidden = true;
+        poster.hidden = false;
+        btn.textContent = 'Preview Live Here';
+      } else {
+        iframe.src = url;
+        poster.hidden = true;
+        frameWrap.hidden = false;
+        btn.textContent = 'Back to Overview';
+      }
+    });
+  });
+
+
+  if (!prefersReducedMotion) {
+    document.querySelectorAll('.case-reel-card').forEach((card) => {
+      const vid = card.querySelector('video');
+      if (!vid) return;
+      card.addEventListener('mouseenter', () => {
+        const playPromise = vid.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {});
+        }
+      });
+      card.addEventListener('mouseleave', () => {
+        vid.pause();
+        vid.currentTime = 0;
+      });
+    });
+  }
+
+  /* -----------------------------------------------------------------------
+     4c. FAQ Accordion (Single-open behavior)
+     ----------------------------------------------------------------------- */
+  const faqItems = Array.from(document.querySelectorAll('#faq-list .faq-item'));
+  faqItems.forEach((item) => {
+    item.addEventListener('toggle', () => {
+      if (!item.open) return;
+      faqItems.forEach((other) => {
+        if (other !== item && other.open) {
+          other.open = false;
+        }
       });
     });
   });
